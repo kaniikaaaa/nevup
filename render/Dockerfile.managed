@@ -1,0 +1,30 @@
+# Render Blueprint deployment — api + worker only.
+# Postgres and Redis come from Render's managed services (free tier);
+# DATABASE_URL and REDIS_URL are injected by render.yaml via fromDatabase /
+# fromService bindings. Local dev still uses the multi-service docker-compose
+# at the repo root.
+
+FROM node:20-alpine
+
+RUN apk add --no-cache bash
+
+WORKDIR /app
+COPY package.json package-lock.json* ./
+RUN npm install --omit=dev --no-audit --no-fund
+
+COPY . .
+COPY render/entrypoint.managed.sh /usr/local/bin/entrypoint.sh
+RUN chmod +x /usr/local/bin/entrypoint.sh
+
+ENV NODE_ENV=production \
+    LOG_LEVEL=info \
+    JWT_SECRET=97791d4db2aa5f689c3cc39356ce35762f0a73aa70923039d8ef72a2840a1b02 \
+    TRADE_EVENTS_STREAM=trade.events \
+    CONSUMER_GROUP=metrics-workers \
+    SEED_FILE=/app/data/nevup_seed_dataset.csv \
+    SEED_ON_START=true \
+    PORT=3000
+
+EXPOSE 3000
+
+CMD ["/usr/local/bin/entrypoint.sh"]
